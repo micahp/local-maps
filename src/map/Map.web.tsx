@@ -130,7 +130,8 @@ export default function Map(p: MapProps) {
     }
   }, [p.draftPin?.location.latitude, p.draftPin?.location.longitude, p.draftPin?.doorType, p.draftPin == null]);
 
-  return <div ref={el} style={{ position: 'absolute', inset: 0, background: '#dfe3e8' }} />;
+  // Leaflet's panes use z-index 400 and up. Isolate them so they can't paint over the app's own controls.
+  return <div ref={el} style={{ isolation: 'isolate', position: 'absolute', inset: 0, background: '#dfe3e8' }} />;
 }
 
 function escape(s: string) {
