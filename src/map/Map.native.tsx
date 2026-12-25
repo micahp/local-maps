@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker, Polygon } from 'react-native-maps';
+import MapView, { Circle, Marker, Polygon } from 'react-native-maps';
 import { PinGlyph } from '../components/PinGlyph';
 import { BRAND } from '../lib/doorTypes';
 import { centroid } from '../lib/store';
@@ -25,7 +25,9 @@ export default function Map(p: MapProps) {
       style={StyleSheet.absoluteFill}
       mapType={nativeType(p.mapType)}
       initialRegion={{ ...p.camera.center, latitudeDelta: p.camera.delta, longitudeDelta: p.camera.delta }}
-      showsUserLocation
+      // Draw our own blue dot from the app's location watch: Google's built-in dot (showsUserLocation)
+      // does not appear in Expo Go on Android, and one source keeps the dot, follow-me and arrival in step.
+      showsUserLocation={false}
       showsMyLocationButton={false}
       toolbarEnabled={false}
       onPress={(e) => p.onMapPress?.(e.nativeEvent.coordinate)}
@@ -71,6 +73,14 @@ export default function Map(p: MapProps) {
             <PinGlyph type={pin.doorType} big={pin.id === p.highlightPinId} />
           </Marker>
         ))}
+      {p.me && p.me.accuracyM != null && p.me.accuracyM > 8 && (
+        <Circle center={p.me.point} radius={p.me.accuracyM} strokeColor="rgba(26,115,232,0.35)" fillColor="rgba(26,115,232,0.12)" strokeWidth={1} />
+      )}
+      {p.me && (
+        <Marker key="me" coordinate={p.me.point} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} zIndex={900}>
+          <View style={styles.me} />
+        </Marker>
+      )}
       {p.target && !p.draftPin && (
         <Marker coordinate={p.target} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false}>
           <View style={styles.target} />
@@ -99,5 +109,6 @@ const styles = StyleSheet.create({
   },
   bRange: { marginTop: 2, backgroundColor: '#fff', fontSize: 10, fontFamily: F.bold, paddingHorizontal: 6, borderRadius: 8, overflow: 'hidden' },
   corner: { width: 14, height: 14, borderRadius: 7, backgroundColor: '#fff', borderWidth: 3, borderColor: BRAND },
+  me: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#1a73e8', borderWidth: 3, borderColor: '#fff', elevation: 4 },
   target: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#0b0b10', borderWidth: 3, borderColor: '#fff' },
 });
