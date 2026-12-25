@@ -63,9 +63,9 @@ export default function MapScreen() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const fly = useCallback((c: LatLng, delta = CLOSE, liftForSheet = false) => {
+  const fly = useCallback((c: LatLng, delta = CLOSE, liftForSheet = false, lift = 0.28) => {
     // Put the point in the upper part of the screen when a tall sheet covers the bottom.
-    const shifted = liftForSheet ? { latitude: c.latitude - delta * 0.28, longitude: c.longitude } : c;
+    const shifted = liftForSheet ? { latitude: c.latitude - delta * lift, longitude: c.longitude } : c;
     setCamera((cam) => ({ center: shifted, delta, key: cam.key + 1 }));
   }, []);
 
@@ -152,7 +152,7 @@ export default function MapScreen() {
     setBDraft(EMPTY_DRAFT);
     setBuiltCount(existing ? db.buildings.filter((b) => b.complexId === existing.id).length : 0);
     setMapType((m) => (m === 'standard' || m === 'terrain' ? 'satellite' : m));
-    fly(target.location, CLOSE * 1.3, true);
+    fly(target.location, CLOSE, true, 0.34);
     setMode('complex');
   }
 

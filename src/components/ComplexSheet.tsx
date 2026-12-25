@@ -24,17 +24,15 @@ export function ComplexSheet(p: {
           <Field testID="complex-name" value={p.complexName} onChangeText={p.setComplexName} placeholder="e.g. Park Place Apartments" />
         </>
       )}
-      <Text style={[ui.body, { marginVertical: 6 }]} testID="corner-count">
-        {p.corners < 3 ? `Tap the map at each corner of the building (${p.corners} placed, need 3+).` : `${p.corners} corners placed. Tap again to add more.`}
-        {p.builtCount ? `  ${p.builtCount} building${p.builtCount > 1 ? 's' : ''} saved.` : ''}
+      <Text style={[ui.body, { marginTop: 6 }]} testID="corner-count">
+        {p.corners < 3 ? `${p.corners} of 3+ corners placed` : `${p.corners} corners placed`}
+        {p.builtCount ? ` · ${p.builtCount} building${p.builtCount > 1 ? 's' : ''} saved` : ''}
       </Text>
       <View style={ui.two}>
-        <View style={{ flex: 1 }}><Label>Building label</Label><Field testID="b-label" value={d.label} onChangeText={(t) => set('label')(t.toUpperCase())} placeholder="C" autoCapitalize="characters" /></View>
-        <View style={{ flex: 1 }}><Label>Floors</Label><Field testID="b-floors" value={d.floors} onChangeText={set('floors')} placeholder="3" keyboardType="number-pad" /></View>
-      </View>
-      <View style={ui.two}>
+        <View style={{ flex: 1 }}><Label>Building</Label><Field testID="b-label" value={d.label} onChangeText={(t) => set('label')(t.toUpperCase())} placeholder="C" autoCapitalize="characters" /></View>
         <View style={{ flex: 1 }}><Label>First unit</Label><Field testID="b-from" value={d.unitFrom} onChangeText={set('unitFrom')} placeholder="301" keyboardType="number-pad" /></View>
         <View style={{ flex: 1 }}><Label>Last unit</Label><Field testID="b-to" value={d.unitTo} onChangeText={set('unitTo')} placeholder="316" keyboardType="number-pad" /></View>
+        <View style={{ flex: 1 }}><Label>Floors</Label><Field testID="b-floors" value={d.floors} onChangeText={set('floors')} placeholder="3" keyboardType="number-pad" /></View>
       </View>
       <Label>Numbering</Label>
       <View style={ui.row}>

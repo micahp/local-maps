@@ -5,7 +5,7 @@ import { F } from '../lib/fonts';
 
 export function Sheet({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   return (
-    <View style={[ui.sheet, style]}>
+    <View testID="sheet" style={[ui.sheet, style]}>
       <View style={ui.grab} />
       {children}
     </View>
