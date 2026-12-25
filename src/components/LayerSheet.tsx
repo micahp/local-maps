@@ -2,6 +2,7 @@ import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-nativ
 import { BRAND, INK } from '../lib/doorTypes';
 import type { MapType } from '../lib/types';
 import { Btn, Sheet, ui } from './ui';
+import { F } from '../lib/fonts';
 
 const BASES: { key: MapType; label: string; colors: [string, string] }[] = [
   { key: 'standard', label: 'Standard', colors: ['#eef1ea', '#ffffff'] },
@@ -52,7 +53,7 @@ const s = StyleSheet.create({
   tileOn: { borderColor: BRAND, backgroundColor: '#fff3ee' },
   sw: { width: '100%', height: 30, borderRadius: 7, overflow: 'hidden', marginBottom: 4 },
   swHalf: { position: 'absolute', right: 0, top: 0, bottom: 0, width: '40%', opacity: 0.8 },
-  tileText: { fontSize: 12, fontWeight: '600', color: INK },
+  tileText: { fontSize: 12, fontFamily: F.semi, color: INK },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6, borderTopWidth: 1, borderTopColor: '#eef0f2' },
-  rowText: { fontSize: 15, fontWeight: '600', color: INK },
+  rowText: { fontSize: 14, fontFamily: F.semi, color: INK },
 });

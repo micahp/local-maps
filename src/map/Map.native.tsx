@@ -5,6 +5,7 @@ import { PinGlyph } from '../components/PinGlyph';
 import { BRAND } from '../lib/doorTypes';
 import { centroid } from '../lib/store';
 import { rangeText, type MapProps } from './types';
+import { F } from '../lib/fonts';
 
 // Apple Maps on iPhone, Google Maps on Android: both ship inside Expo Go.
 const nativeType = (t: MapProps['mapType']) => (t === 'terrain' && Platform.OS === 'ios' ? 'mutedStandard' : t);
@@ -92,10 +93,10 @@ export default function Map(p: MapProps) {
 const styles = StyleSheet.create({
   bLabel: { alignItems: 'center' },
   bLetter: {
-    backgroundColor: BRAND, color: '#fff', fontWeight: '800', fontSize: 13, width: 24, height: 24,
+    backgroundColor: BRAND, color: '#fff', fontFamily: F.black, fontSize: 13, width: 24, height: 24,
     borderRadius: 12, textAlign: 'center', lineHeight: 24, overflow: 'hidden',
   },
-  bRange: { marginTop: 2, backgroundColor: '#fff', fontSize: 10, fontWeight: '700', paddingHorizontal: 6, borderRadius: 8, overflow: 'hidden' },
+  bRange: { marginTop: 2, backgroundColor: '#fff', fontSize: 10, fontFamily: F.bold, paddingHorizontal: 6, borderRadius: 8, overflow: 'hidden' },
   corner: { width: 14, height: 14, borderRadius: 7, backgroundColor: '#fff', borderWidth: 3, borderColor: BRAND },
   target: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#0b0b10', borderWidth: 3, borderColor: '#fff' },
 });

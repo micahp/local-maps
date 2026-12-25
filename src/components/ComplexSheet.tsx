@@ -24,7 +24,7 @@ export function ComplexSheet(p: {
           <Field testID="complex-name" value={p.complexName} onChangeText={p.setComplexName} placeholder="e.g. Park Place Apartments" />
         </>
       )}
-      <Text style={ui.sub} testID="corner-count">
+      <Text style={[ui.body, { marginVertical: 6 }]} testID="corner-count">
         {p.corners < 3 ? `Tap the map at each corner of the building (${p.corners} placed, need 3+).` : `${p.corners} corners placed. Tap again to add more.`}
         {p.builtCount ? `  ${p.builtCount} building${p.builtCount > 1 ? 's' : ''} saved.` : ''}
       </Text>

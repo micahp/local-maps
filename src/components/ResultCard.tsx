@@ -31,10 +31,10 @@ export function ResultCard({ target, pin, building, onAddDoor, onMapComplex, onC
             <Text style={ui.pill}>Confirmed {pin.confirmations}×</Text>
             {pin.gps ? <Text style={ui.pill}>Saved {Math.round(pin.gps.distanceM)} m from the door</Text> : null}
           </View>
-          {pin.note ? <Text style={[ui.field, { color: '#2b2f36' }]}>“{pin.note}”</Text> : null}
+          {pin.note ? <Text style={[ui.field, ui.body]}>“{pin.note}”</Text> : null}
         </>
       ) : (
-        <Text style={[ui.sub, { color: '#2b2f36' }]}>
+        <Text style={[ui.body, { marginBottom: 6 }]}>
           {unit ? `No door saved for unit ${unit} yet.` : 'Add the unit to look up its door.'}
           {building ? ` Building ${building.label} holds units ${building.unitFrom}–${building.unitTo}.` : ''}
         </Text>

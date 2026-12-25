@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { doorColor, type DoorType } from '../lib/doorTypes';
+import { F } from '../lib/fonts';
 
 /** Teardrop door pin, point at the bottom. Used for native markers and the legend. */
 export function PinGlyph({ type, size = 30, big, label, dashed }: { type: DoorType; size?: number; big?: boolean; label?: string; dashed?: boolean }) {
@@ -40,5 +41,5 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   dot: { backgroundColor: '#fff' },
-  label: { position: 'absolute', bottom: -2, fontSize: 10, fontWeight: '800', color: '#fff', textShadowColor: '#000', textShadowRadius: 3 },
+  label: { position: 'absolute', bottom: -2, fontSize: 10, fontFamily: F.black, color: '#fff', textShadowColor: '#000', textShadowRadius: 3 },
 });

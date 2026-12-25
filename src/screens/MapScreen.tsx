@@ -14,6 +14,7 @@ import { geocode } from '../lib/geocode';
 import { BRAND, INK, type DoorType } from '../lib/doorTypes';
 import { findBuilding, findPin, loadDb, newId, saveDb, upsertPin, type Db } from '../lib/store';
 import type { DoorPin, LatLng, MapType, Target } from '../lib/types';
+import { F } from '../lib/fonts';
 
 type Mode = 'browse' | 'layers' | 'result' | 'addDoor' | 'complex';
 const START: LatLng = { latitude: 33.0198, longitude: -96.6989 }; // Plano, TX
@@ -190,6 +191,8 @@ export default function MapScreen() {
   }
 
   const building = target?.unit ? findBuilding(db, target.addressKey, target.unit) : undefined;
+  // The saved door for the looked-up unit always wins, so the card never says "no door" when one exists.
+  const shownPin = (target?.unit ? findPin(db, target.addressKey, target.unit) : undefined) ?? selected ?? undefined;
   const top = insets.top + 10;
 
   return (
@@ -201,9 +204,9 @@ export default function MapScreen() {
         showComplexes={showComplexes}
         pins={db.pins}
         buildings={db.buildings}
-        highlightPinId={mode === 'result' ? selected?.id : null}
+        highlightPinId={mode === 'result' ? shownPin?.id : null}
         highlightBuildingId={mode === 'result' ? building?.id : null}
-        target={mode === 'result' && !selected ? target?.location : null}
+        target={mode === 'result' && !shownPin ? target?.location : null}
         draftPin={mode === 'addDoor' && draftLoc ? { location: draftLoc, doorType } : null}
         onDraftMove={setDraftLoc}
         draftOutline={mode === 'complex' ? corners : null}
@@ -247,7 +250,7 @@ export default function MapScreen() {
       {mode === 'result' && target && (
         <ResultCard
           target={target}
-          pin={selected ?? undefined}
+          pin={shownPin}
           building={building}
           onAddDoor={startAddDoor}
           onMapComplex={startComplex}
@@ -282,11 +285,11 @@ export default function MapScreen() {
 const s = StyleSheet.create({
   fill: { flex: 1, backgroundColor: '#dfe3e8' },
   hint: { position: 'absolute', left: 14, right: 14, backgroundColor: 'rgba(11,11,16,0.82)', borderRadius: 12, padding: 10 },
-  hintText: { color: '#fff', fontSize: 13 },
+  hintText: { color: '#fff', fontSize: 14, fontFamily: F.semi },
   toast: { position: 'absolute', left: 14, right: 14, backgroundColor: INK, borderRadius: 12, padding: 11 },
-  toastText: { color: '#fff', fontSize: 13, fontWeight: '600' },
+  toastText: { color: '#fff', fontSize: 13, fontFamily: F.semi },
   fabs: { position: 'absolute', right: 14, gap: 10, alignItems: 'flex-end' },
   fab: { backgroundColor: '#fff', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 13, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, elevation: 6 },
   fabPri: { backgroundColor: BRAND },
-  fabText: { fontWeight: '700', fontSize: 15, color: INK },
+  fabText: { fontFamily: F.black, fontSize: 14, color: INK },
 });

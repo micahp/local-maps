@@ -11,7 +11,7 @@ export function DoorPinSheet(p: {
   return (
     <Sheet>
       <Text style={ui.h}>{p.unit ? `New door · Unit ${p.unit}` : 'New door'}</Text>
-      <Text style={ui.sub}>Drag the pin onto the door, or tap the map where the door is.</Text>
+      <Text style={[ui.body, { marginTop: 4 }]}>Drag the pin onto the door, or tap the map where the door is.</Text>
       {!p.unitLocked && (
         <>
           <Label>Unit</Label>
