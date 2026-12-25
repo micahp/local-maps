@@ -61,6 +61,12 @@ await pause(900);
 await page.getByTestId('toggle-demo').click();
 await pause(3000);
 await still('1-early');
+// The point of the video is real building outlines: stop rather than record the plain-rectangle fallback.
+await page.getByText(/^Sim driver \d|Couldn't load real building outlines/).first().waitFor({ timeout: 60000 });
+if (await page.getByText(/Couldn't load real building outlines/).isVisible()) {
+  console.log('Overpass did not return building outlines, so the app fell back to plain rectangles. Not recording; try again.');
+  process.exit(1);
+}
 await page.getByText(/Sim driver \d moved/).waitFor({ timeout: 120000 }).catch(() => {});
 await still('2-moved');
 await page.getByText(/^Demo done/).waitFor({ timeout: 120000 });
@@ -72,7 +78,7 @@ await page.getByTestId('result-close').click();
 await pause(800);
 const pins = page.locator('.leaflet-marker-icon:not(.leaflet-marker-draggable)').filter({ has: page.locator('div > div > div') });
 const n = await pins.count();
-if (n > 2) { await pins.nth(2).click(); await pause(3500); await still('4-other-door'); }
+if (n > 2) { await pins.nth(2).dispatchEvent('click'); await pause(3500); await still('4-other-door'); }
 await pause(1500);
 await cdp.send('Page.stopScreencast');
 // Chrome only sends a frame when the page changes, so hold each frame until the next one: fixed 15 fps.

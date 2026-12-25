@@ -25,6 +25,10 @@ const EMPTY_DRAFT: BuildingDraft = { label: '', floors: '', unitFrom: '', unitTo
 export default function MapScreen() {
   const insets = useSafeAreaInsets();
   const [db, setDb] = useState<Db>({ pins: [], complexes: [], buildings: [] });
+  const dbRef = useRef(db);
+  useEffect(() => {
+    dbRef.current = db;
+  }, [db]);
   const loaded = useRef(false);
   const [mode, setMode] = useState<Mode>('browse');
   const beforeLayers = useRef<Mode>('browse'); // where the layer sheet returns to
@@ -77,6 +81,9 @@ export default function MapScreen() {
     onDone: useCallback((t: Target) => {
       setSelected(null);
       setTarget(t);
+      // Show the looked-up unit's door above the result card, as a search does, instead of under it.
+      const pin = t.unit ? findPin(dbRef.current, t.addressKey, t.unit) : undefined;
+      if (pin) setCamera((cam) => ({ center: { latitude: pin.location.latitude - CLOSE * 0.28, longitude: pin.location.longitude }, delta: CLOSE, key: cam.key + 1 }));
       setMode('result');
     }, []),
   });

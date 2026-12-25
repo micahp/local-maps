@@ -6,15 +6,29 @@ export type Footprint = { id: string; outline: LatLng[]; kind: string };
 const SKIP = new Set(['garage', 'garages', 'carport', 'roof', 'shed', 'parking', 'service', 'kiosk']);
 const ENDPOINT = 'https://overpass-api.de/api/interpreter';
 
+// The free Overpass server answers 502 "at capacity" when busy and asks clients to retry; a later try usually works.
+async function queryOverpass(q: string, attempts = 5) {
+  let last: unknown;
+  for (let i = 0; i < attempts; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 1500 * i));
+    try {
+      const res = await fetch(ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'data=' + encodeURIComponent(q),
+      });
+      if (!res.ok) throw new Error('Overpass ' + res.status);
+      return await res.json();
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw last;
+}
+
 export async function fetchFootprints(center: LatLng, radiusM = 220): Promise<Footprint[]> {
   const q = `[out:json][timeout:20];way(around:${radiusM},${center.latitude},${center.longitude})["building"];out geom;`;
-  const res = await fetch(ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: 'data=' + encodeURIComponent(q),
-  });
-  if (!res.ok) throw new Error('Overpass ' + res.status);
-  const json = await res.json();
+  const json = await queryOverpass(q);
   const out: Footprint[] = [];
   for (const el of json.elements ?? []) {
     const kind = String(el.tags?.building ?? 'yes');

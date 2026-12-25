@@ -83,13 +83,17 @@ export default function Map(p: MapProps) {
         L.polygon(b.outline.map((c) => [c.latitude, c.longitude] as [number, number]), {
           color: BRAND, weight: hi ? 4 : 2, fillColor: BRAND, fillOpacity: hi ? 0.35 : 0.15, interactive: false,
         }).addTo(g);
+        // Hang the label just below the building. Door pins stand on the outline and point up from it,
+        // so on a small building a label in the middle hides pins and pins hide the label.
         const c = centroid(b.outline);
-        L.marker([c.latitude, c.longitude], {
+        const south = Math.min(...b.outline.map((o) => o.latitude));
+        L.marker([south, c.longitude], {
           interactive: false,
+          zIndexOffset: 600,
           icon: L.divIcon({
             className: '',
             iconSize: [90, 44],
-            iconAnchor: [45, 22],
+            iconAnchor: [45, -3],
             html: `<div style="display:flex;flex-direction:column;align-items:center;font:700 10px system-ui">
               <div style="background:${BRAND};color:#fff;width:24px;height:24px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800">${escape(b.label)}</div>
               <div style="margin-top:2px;background:#fff;padding:1px 6px;border-radius:8px;color:#0b0b10">${escape(rangeText(b))}</div></div>`,
