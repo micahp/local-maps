@@ -26,6 +26,7 @@ export default function MapScreen() {
   const [db, setDb] = useState<Db>({ pins: [], complexes: [], buildings: [] });
   const loaded = useRef(false);
   const [mode, setMode] = useState<Mode>('browse');
+  const beforeLayers = useRef<Mode>('browse'); // where the layer sheet returns to
   const [mapType, setMapType] = useState<MapType>('standard');
   const [showDoors, setShowDoors] = useState(true);
   const [showComplexes, setShowComplexes] = useState(true);
@@ -215,7 +216,11 @@ export default function MapScreen() {
         onCenterChange={(c) => (center.current = c)}
       />
       <View style={{ position: 'absolute', top, left: 0, right: 0 }} pointerEvents="box-none">
-        <SearchBar busy={busy} onSearch={onSearch} onLayers={() => setMode(mode === 'layers' ? 'browse' : 'layers')} />
+        <SearchBar busy={busy} onSearch={onSearch} onLayers={() => {
+          if (mode === 'layers') return setMode(beforeLayers.current);
+          beforeLayers.current = mode;
+          setMode('layers');
+        }} />
       </View>
       {(mode === 'addDoor' || mode === 'complex') && (
         <View style={[s.hint, { top: top + 58 }]} pointerEvents="none">
@@ -244,7 +249,7 @@ export default function MapScreen() {
           mapType={mapType} setMapType={setMapType}
           showDoors={showDoors} setShowDoors={setShowDoors}
           showComplexes={showComplexes} setShowComplexes={setShowComplexes}
-          onClose={() => setMode(target ? 'result' : 'browse')}
+          onClose={() => setMode(beforeLayers.current)}
         />
       )}
       {mode === 'result' && target && (
