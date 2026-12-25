@@ -52,6 +52,7 @@ export default function Map(p: MapProps) {
     base.current = L.layerGroup().addTo(m);
     over.current = L.layerGroup().addTo(m);
     m.on('click', (e: L.LeafletMouseEvent) => cb.current.onMapPress?.({ latitude: e.latlng.lat, longitude: e.latlng.lng }));
+    m.on('dragstart', () => cb.current.onUserPan?.());
     m.on('moveend', () => {
       const c = m.getCenter();
       cb.current.onCenterChange?.({ latitude: c.lat, longitude: c.lng });
@@ -114,6 +115,18 @@ export default function Map(p: MapProps) {
     if (p.target && !p.draftPin)
       L.circleMarker([p.target.latitude, p.target.longitude], { radius: 7, color: '#fff', weight: 3, fillColor: '#0b0b10', fillOpacity: 1, interactive: false }).addTo(g);
   }, [p.pins, p.buildings, p.showDoors, p.showComplexes, p.highlightPinId, p.highlightBuildingId, p.draftOutline, p.target, p.draftPin == null]);
+
+  const meLayer = useRef<L.LayerGroup | null>(null);
+  useEffect(() => {
+    const m = map.current!;
+    if (!meLayer.current) meLayer.current = L.layerGroup().addTo(m);
+    const g = meLayer.current;
+    g.clearLayers();
+    if (!p.me) return;
+    const ll: [number, number] = [p.me.point.latitude, p.me.point.longitude];
+    if (p.me.accuracyM) L.circle(ll, { radius: p.me.accuracyM, color: '#1a73e8', weight: 1, fillColor: '#1a73e8', fillOpacity: 0.12, interactive: false }).addTo(g);
+    L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1, interactive: false }).addTo(g);
+  }, [p.me?.point.latitude, p.me?.point.longitude, p.me?.accuracyM]);
 
   useEffect(() => {
     const m = map.current!;

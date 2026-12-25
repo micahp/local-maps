@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import Map from '../map/Map';
@@ -9,6 +10,11 @@ import { LayerSheet } from '../components/LayerSheet';
 import { ResultCard } from '../components/ResultCard';
 import { DoorPinSheet } from '../components/DoorPinSheet';
 import { ComplexSheet, type BuildingDraft } from '../components/ComplexSheet';
+import { ArrivedSheet } from '../components/ArrivedSheet';
+import { DoorsNearSheet } from '../components/DoorsNearSheet';
+import { useMyLocation } from '../lib/useMyLocation';
+import { startNavigation, type NavApp } from '../lib/navigate';
+import { addressAt } from '../lib/reverse';
 import { distanceM, splitUnit } from '../lib/address';
 import { geocode } from '../lib/geocode';
 import { BRAND, INK, type DoorType } from '../lib/doorTypes';
@@ -17,7 +23,11 @@ import type { DoorPin, LatLng, MapType, Target } from '../lib/types';
 import { useSimulation } from '../sim/useSimulation';
 import { F } from '../lib/fonts';
 
-type Mode = 'browse' | 'layers' | 'result' | 'addDoor' | 'complex';
+type Mode = 'browse' | 'layers' | 'result' | 'addDoor' | 'complex' | 'near' | 'arrived';
+type PendingNav = { pinId: string | null; dest: LatLng; unit: string; at: number };
+const NAV_KEY = 'localmaps.nav';
+const ARRIVE_M = 60; // counts as arrived at the door
+const CONFIRM_M = 50; // close enough to confirm a door
 const START: LatLng = { latitude: 33.0198, longitude: -96.6989 }; // Plano, TX
 const CLOSE = 0.0016; // about one complex across the screen
 const EMPTY_DRAFT: BuildingDraft = { label: '', floors: '', unitFrom: '', unitTo: '', pattern: 'all' };
@@ -53,6 +63,17 @@ export default function MapScreen() {
   const [corners, setCorners] = useState<LatLng[]>([]);
   const [bDraft, setBDraft] = useState<BuildingDraft>(EMPTY_DRAFT);
   const [builtCount, setBuiltCount] = useState(0);
+  // live location
+  const { me, permission, request: requestLocation } = useMyLocation();
+  const [follow, setFollow] = useState(false);
+  const onMe = useRef(false); // camera is centered on me (second tap turns on follow)
+  const movedByUser = useRef(false);
+  const firstFix = useRef(false);
+  const [unitEditable, setUnitEditable] = useState(false);
+  const [lastUnit, setLastUnit] = useState('');
+  const [pendingNav, setPendingNav] = useState<PendingNav | null>(null);
+  const [arrivedPinId, setArrivedPinId] = useState<string | null>(null);
+  const [appActive, setAppActive] = useState(0);
 
   useEffect(() => {
     loadDb().then((d) => {
@@ -68,6 +89,125 @@ export default function MapScreen() {
     const t = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(t);
   }, [toast]);
+
+  // Open on where you are, unless you've already searched or moved the map.
+  useEffect(() => {
+    if (!me || firstFix.current) return;
+    firstFix.current = true;
+    if (!target && !movedByUser.current) setCamera((cam) => ({ center: me.point, delta: CLOSE * 1.5, key: cam.key + 1 }));
+  }, [me]);
+  // Follow me: keep the camera on the blue dot as it moves.
+  useEffect(() => {
+    if (follow && me) setCamera((cam) => ({ center: me.point, delta: cam.delta, key: cam.key + 1 }));
+  }, [follow, me?.point.latitude, me?.point.longitude]);
+  // Navigation survives the app being closed while Google or Apple Maps drives.
+  useEffect(() => {
+    AsyncStorage.getItem(NAV_KEY).then((raw) => raw && setPendingNav(JSON.parse(raw))).catch(() => {});
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && setAppActive((n) => n + 1));
+    return () => sub.remove();
+  }, []);
+  // Arrival: back within 60 m of the door you navigated to.
+  useEffect(() => {
+    if (!pendingNav || !me || mode === 'addDoor' || mode === 'complex' || mode === 'arrived') return;
+    if (Date.now() - pendingNav.at > 3 * 3600 * 1000) return clearNav();
+    if (distanceM(me.point, pendingNav.dest) > ARRIVE_M) return;
+    if (pendingNav.pinId && db.pins.some((x) => x.id === pendingNav.pinId)) {
+      setArrivedPinId(pendingNav.pinId);
+      setFollow(false);
+      fly(pendingNav.dest, CLOSE * 0.6, true);
+      setMapType((m) => (m === 'standard' || m === 'terrain' ? 'satellite' : m));
+      setMode('arrived');
+    } else {
+      setToast(`You're at ${pendingNav.unit ? 'unit ' + pendingNav.unit : 'the address'}. Stand at the door and tap Door here.`);
+      clearNav();
+    }
+  }, [me?.point.latitude, me?.point.longitude, pendingNav, appActive]);
+
+  function clearNav() {
+    setPendingNav(null);
+    AsyncStorage.removeItem(NAV_KEY).catch(() => {});
+  }
+
+  async function navigate(app: NavApp, dest: LatLng, pin: DoorPin | null, u: string) {
+    const nav: PendingNav = { pinId: pin?.id ?? null, dest, unit: u, at: Date.now() };
+    setPendingNav(nav);
+    await AsyncStorage.setItem(NAV_KEY, JSON.stringify(nav)).catch(() => {});
+    try {
+      await startNavigation(app, dest);
+    } catch {
+      setToast("Couldn't open the maps app.");
+    }
+  }
+
+  function gpsVote(at: LatLng): DoorPin['gps'] {
+    return me ? { point: me.point, accuracyM: me.accuracyM, distanceM: distanceM(me.point, at) } : null;
+  }
+
+  function confirmPin(pin: DoorPin) {
+    const now = new Date().toISOString();
+    setDb((d) => ({ ...d, pins: d.pins.map((x) => (x.id === pin.id ? { ...x, confirmations: x.confirmations + 1, lastBy: 'You', gps: gpsVote(x.location), updatedAt: now } : x)) }));
+    clearNav();
+    setArrivedPinId(null);
+    setMode('result');
+    setToast(`Confirmed unit ${pin.unit}'s door.`);
+  }
+
+  function movePinHere(pin: DoorPin) {
+    if (!me) return;
+    const now = new Date().toISOString();
+    setDb((d) => ({ ...d, pins: d.pins.map((x) => (x.id === pin.id ? { ...x, location: me.point, confirmations: 1, lastBy: 'You', gps: gpsVote(me.point), updatedAt: now } : x)) }));
+    clearNav();
+    setArrivedPinId(null);
+    fly(me.point, CLOSE * 0.6, true);
+    setMode('result');
+    setToast(`Moved unit ${pin.unit}'s door to where you're standing.`);
+  }
+
+  function onLocate() {
+    if (permission !== 'granted' || !me) {
+      requestLocation().then((ok) => !ok && setToast('Location is off. Turn it on for Local Maps in your phone settings.'));
+      return;
+    }
+    if (onMe.current && !follow) {
+      setFollow(true);
+      setToast('Following you.');
+      return;
+    }
+    setFollow(false);
+    onMe.current = true;
+    fly(me.point, CLOSE);
+  }
+
+  // Door here: drop a door at your GPS spot, with the address filled in from where you are.
+  async function doorHere() {
+    if (!me) {
+      onLocate();
+      return;
+    }
+    setFollow(false);
+    let t = target && distanceM(target.location, me.point) < 150 ? target : null;
+    if (!t) {
+      setBusy(true);
+      const hit = await addressAt(me.point).catch(() => null);
+      setBusy(false);
+      if (!hit) {
+        setToast("Couldn't find the address here. Search it, then tap Door here.");
+        return;
+      }
+      t = { addressKey: hit.addressKey, label: hit.matched, unit: '', location: me.point, source: hit.source };
+      setTarget(t);
+    }
+    const u = t.unit || lastUnit;
+    const existing = u ? findPin(db, t.addressKey, u) : undefined;
+    setDraftLoc(me.point);
+    setDoorType(existing?.doorType ?? 'front');
+    setNote('');
+    setUnit(u);
+    setUnitEditable(true);
+    setMapType((m) => (m === 'standard' || m === 'terrain' ? 'satellite' : m));
+    fly(me.point, CLOSE * 0.6, true);
+    setMode('addDoor');
+  }
 
   const sim = useSimulation({
     setDb,
@@ -140,6 +280,7 @@ export default function MapScreen() {
     setDoorType(existing?.doorType ?? 'front');
     setNote(existing?.note ?? '');
     setUnit(target.unit);
+    setUnitEditable(!target.unit);
     setMapType((m) => (m === 'standard' || m === 'terrain' ? 'satellite' : m));
     fly(start, CLOSE * 0.6, true);
     setMode('addDoor');
@@ -148,8 +289,8 @@ export default function MapScreen() {
   async function saveDoor() {
     if (!target || !draftLoc || !unit) return;
     setSaving(true);
-    let gps: DoorPin['gps'] = null;
-    try {
+    let gps: DoorPin['gps'] = me && Date.now() - me.at < 60000 ? gpsVote(draftLoc) : null;
+    if (!gps) try {
       // GPS only proves the driver was nearby. It never places the pin.
       const perm = await Location.requestForegroundPermissionsAsync();
       if (perm.granted) {
@@ -170,6 +311,7 @@ export default function MapScreen() {
     setDb(next);
     const pin = findPin(next, target.addressKey, unit)!;
     setTarget({ ...target, unit });
+    setLastUnit(unit);
     setSelected(pin);
     setDraftLoc(null);
     setSaving(false);
@@ -241,7 +383,7 @@ export default function MapScreen() {
         showComplexes={showComplexes}
         pins={db.pins}
         buildings={db.buildings}
-        highlightPinId={mode === 'result' ? shownPin?.id : null}
+        highlightPinId={mode === 'result' ? shownPin?.id : mode === 'arrived' ? arrivedPinId : null}
         highlightBuildingId={mode === 'result' ? building?.id : null}
         target={mode === 'result' && !shownPin ? target?.location : null}
         draftPin={mode === 'addDoor' && draftLoc ? { location: draftLoc, doorType } : null}
@@ -250,6 +392,12 @@ export default function MapScreen() {
         onMapPress={onMapPress}
         onPinPress={onPinPress}
         onCenterChange={(c) => (center.current = c)}
+        me={me}
+        onUserPan={() => {
+          movedByUser.current = true;
+          onMe.current = false;
+          setFollow(false);
+        }}
       />
       <View style={{ position: 'absolute', top, left: 0, right: 0 }} pointerEvents="box-none">
         <SearchBar busy={busy} onSearch={onSearch} onLayers={() => {
@@ -266,17 +414,31 @@ export default function MapScreen() {
         </View>
       )}
       {toast && (
-        <View style={[s.toast, { top: top + 58 }]} pointerEvents="none" testID="toast">
+        <View style={[s.toast, { top: top + 58 }, mode === 'result' && { right: 76 }]} pointerEvents="none" testID="toast">
           <Text style={s.toastText}>{toast}</Text>
         </View>
       )}
+      {(mode === 'browse' || mode === 'result') && (
+        <Pressable
+          testID="locate"
+          accessibilityRole="button"
+          accessibilityLabel={follow ? 'Following you' : 'Center on me'}
+          onPress={onLocate}
+          style={[s.locate, { bottom: mode === 'browse' ? insets.bottom + 86 : undefined, top: mode === 'result' ? top + 60 : undefined }, follow && { backgroundColor: '#1a73e8' }]}
+        >
+          <View style={[s.locRing, follow && { borderColor: '#fff' }]}><View style={[s.locDot, follow && { backgroundColor: '#fff' }]} /></View>
+        </Pressable>
+      )}
       {mode === 'browse' && (
-        <View style={[s.fabs, { bottom: insets.bottom + 20 }]}>
-          <Pressable testID="fab-add-door" accessibilityRole="button" accessibilityLabel="Add door" style={[s.fab, s.fabPri]} onPress={startAddDoor}>
-            <Text style={[s.fabText, { color: '#fff' }]}>+ Add door</Text>
+        <View style={[s.bar, { bottom: insets.bottom + 18 }]}>
+          <Pressable testID="fab-door-here" accessibilityRole="button" accessibilityLabel="Door here" style={[s.fab, s.fabPri, { flex: 1.4 }]} onPress={doorHere}>
+            <Text style={[s.fabText, { color: '#fff' }]}>+ Door here</Text>
           </Pressable>
-          <Pressable testID="fab-map-complex" accessibilityRole="button" accessibilityLabel="Map complex" style={s.fab} onPress={startComplex}>
-            <Text style={s.fabText}>Map complex</Text>
+          <Pressable testID="fab-near" accessibilityRole="button" accessibilityLabel="Doors near me" style={[s.fab, { flex: 1 }]} onPress={() => setMode('near')}>
+            <Text style={s.fabText}>Near me</Text>
+          </Pressable>
+          <Pressable testID="fab-map-complex" accessibilityRole="button" accessibilityLabel="Map complex" style={[s.fab, { flex: 1 }]} onPress={startComplex}>
+            <Text style={s.fabText}>Complex</Text>
           </Pressable>
         </View>
       )}
@@ -300,6 +462,9 @@ export default function MapScreen() {
           target={target}
           pin={shownPin}
           building={building}
+          distanceM={me && shownPin ? distanceM(me.point, shownPin.location) : null}
+          onNavigate={(app) => navigate(app, shownPin?.location ?? target.location, shownPin ?? null, target.unit)}
+          onConfirm={() => shownPin && confirmPin(shownPin)}
           onAddDoor={startAddDoor}
           onMapComplex={startComplex}
           onClose={() => {
@@ -310,13 +475,47 @@ export default function MapScreen() {
       )}
       {mode === 'addDoor' && (
         <DoorPinSheet
-          unit={unit} setUnit={setUnit} unitLocked={!!target?.unit}
+          unit={unit} setUnit={setUnit} unitLocked={!unitEditable}
           doorType={doorType} setDoorType={setDoorType}
           note={note} setNote={setNote}
           saving={saving} onSave={saveDoor}
           onCancel={() => { setDraftLoc(null); setMode('result'); }}
         />
       )}
+      {mode === 'near' && (
+        <DoorsNearSheet
+          fromMe={!!me}
+          rows={db.pins
+            .map((pin) => ({ pin, distanceM: distanceM(me?.point ?? center.current, pin.location) }))
+            .sort((a, b) => a.distanceM - b.distanceM)}
+          onOpen={onPinPress}
+          onNavigate={(pin) => navigate(Platform.OS === 'ios' ? 'apple' : 'google', pin.location, pin, pin.unit)}
+          onClose={() => setMode('browse')}
+        />
+      )}
+      {mode === 'arrived' && arrivedPinId && (() => {
+        const pin = db.pins.find((x) => x.id === arrivedPinId);
+        if (!pin) return null;
+        return (
+          <ArrivedSheet
+            pin={pin}
+            distanceM={me ? distanceM(me.point, pin.location) : 0}
+            onConfirm={() => confirmPin(pin)}
+            onMoveHere={() => movePinHere(pin)}
+            onDrag={() => {
+              clearNav();
+              setTarget({ addressKey: pin.addressKey, label: pin.addressKey, unit: pin.unit, location: pin.location, source: 'census' });
+              setDraftLoc(pin.location);
+              setDoorType(pin.doorType);
+              setNote(pin.note);
+              setUnit(pin.unit);
+              setUnitEditable(false);
+              setMode('addDoor');
+            }}
+            onDismiss={() => setMode('browse')}
+          />
+        );
+      })()}
       {mode === 'complex' && (
         <ComplexSheet
           complexName={complexName} setComplexName={setComplexName} nameLocked={!!complexId}
@@ -336,8 +535,11 @@ const s = StyleSheet.create({
   hintText: { color: '#fff', fontSize: 14, fontFamily: F.semi },
   toast: { position: 'absolute', left: 14, right: 14, backgroundColor: INK, borderRadius: 12, padding: 11 },
   toastText: { color: '#fff', fontSize: 13, fontFamily: F.semi },
-  fabs: { position: 'absolute', right: 14, gap: 10, alignItems: 'flex-end' },
-  fab: { backgroundColor: '#fff', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 13, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, elevation: 6 },
+  bar: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', gap: 8 },
+  locate: { position: 'absolute', right: 14, width: 52, height: 52, borderRadius: 26, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, elevation: 6 },
+  locRing: { width: 24, height: 24, borderRadius: 12, borderWidth: 2.5, borderColor: '#1a73e8', alignItems: 'center', justifyContent: 'center' },
+  locDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#1a73e8' },
+  fab: { backgroundColor: '#fff', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 14, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, elevation: 6 },
   fabPri: { backgroundColor: BRAND },
   fabText: { fontFamily: F.black, fontSize: 14, color: INK },
 });

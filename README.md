@@ -14,6 +14,15 @@ Crowdsourced maps for delivery drivers: look up an address and unit, see which d
 - Map a complex: tap each building's corners, give it a label, unit range, numbering (all, odd, even) and floors. A looked-up unit then shows its building.
 - Everything is saved on the phone for now (AsyncStorage). Shared pins via Supabase come in v0.2.
 
+## On the road
+
+- **Blue dot:** the app asks for location on launch and opens on you. The round button centers on you; tap it again to follow you.
+- **Door here:** stand at the door and tap it. The pin drops on your GPS spot and the address fills in from the phone's own reverse geocoder; pick the unit and door type, save. Drag to fine-tune.
+- **Navigate:** a door's card starts turn-by-turn to the door's own GPS point (Google Maps on Android; Apple or Google Maps on iPhone; Waze on both).
+- **Arrival:** come back to the app within 60 m of that door and it asks: This is the door (confirms it), Door is where I'm standing (moves it to you), or Let me drag it.
+- **Confirm:** within 50 m of a door, its card shows Confirm this door.
+- **Near me:** saved doors sorted by distance, each with Go.
+
 ## Run it in Expo Go on your phone
 
 Expo SDK 58. Install Expo Go from the Play Store (or App Store), then on the server:

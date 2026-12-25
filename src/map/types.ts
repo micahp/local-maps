@@ -19,6 +19,8 @@ export type MapProps = {
   onMapPress?: (p: LatLng) => void;
   onPinPress?: (pin: DoorPin) => void;
   onCenterChange?: (p: LatLng) => void;
+  me?: { point: LatLng; accuracyM: number | null } | null; // live position (the native map draws its own blue dot)
+  onUserPan?: () => void; // the person dragged the map (turns follow-me off)
 };
 
 /** Building label text shown on the Complexes layer, like "C · 301–316". */

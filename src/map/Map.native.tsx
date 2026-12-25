@@ -29,6 +29,7 @@ export default function Map(p: MapProps) {
       showsMyLocationButton={false}
       toolbarEnabled={false}
       onPress={(e) => p.onMapPress?.(e.nativeEvent.coordinate)}
+      onPanDrag={() => p.onUserPan?.()}
       onRegionChangeComplete={(r) => p.onCenterChange?.({ latitude: r.latitude, longitude: r.longitude })}
     >
       {p.showComplexes &&
