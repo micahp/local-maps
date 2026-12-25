@@ -30,6 +30,8 @@ export function ResultCard({ target, pin, building, onAddDoor, onMapComplex, onC
             <Text style={[ui.pill, { color: doorColor(pin.doorType) }]}>● {doorLabel(pin.doorType)} door</Text>
             <Text style={ui.pill}>Confirmed {pin.confirmations}×</Text>
             {pin.gps ? <Text style={ui.pill}>Saved {Math.round(pin.gps.distanceM)} m from the door</Text> : null}
+            {pin.simulated ? <Text style={[ui.pill, { backgroundColor: '#fff3ee', color: '#c2410c' }]}>Simulated</Text> : null}
+            {pin.lastBy ? <Text style={ui.pill}>Last: {pin.lastBy}</Text> : null}
           </View>
           {pin.note ? <Text style={[ui.field, ui.body]}>“{pin.note}”</Text> : null}
         </>

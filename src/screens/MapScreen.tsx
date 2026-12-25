@@ -14,6 +14,7 @@ import { geocode } from '../lib/geocode';
 import { BRAND, INK, type DoorType } from '../lib/doorTypes';
 import { findBuilding, findPin, loadDb, newId, saveDb, upsertPin, type Db } from '../lib/store';
 import type { DoorPin, LatLng, MapType, Target } from '../lib/types';
+import { useSimulation } from '../sim/useSimulation';
 import { F } from '../lib/fonts';
 
 type Mode = 'browse' | 'layers' | 'result' | 'addDoor' | 'complex';
@@ -63,6 +64,34 @@ export default function MapScreen() {
     const t = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(t);
   }, [toast]);
+
+  const sim = useSimulation({
+    setDb,
+    onEvent: useCallback((text: string) => setToast(text), []),
+    onFit: useCallback((pts: LatLng[]) => {
+      const lats = pts.map((p) => p.latitude), lngs = pts.map((p) => p.longitude);
+      const c = { latitude: (Math.min(...lats) + Math.max(...lats)) / 2, longitude: (Math.min(...lngs) + Math.max(...lngs)) / 2 };
+      const span = Math.max(Math.max(...lngs) - Math.min(...lngs), (Math.max(...lats) - Math.min(...lats)) * 0.6);
+      setCamera((cam) => ({ center: c, delta: Math.max(span * 1.25, 0.0012), key: cam.key + 1 }));
+    }, []),
+    onDone: useCallback((t: Target) => {
+      setSelected(null);
+      setTarget(t);
+      setMode('result');
+    }, []),
+  });
+
+  function toggleDemo(on: boolean) {
+    if (!on) return sim.stop();
+    if (!target) return;
+    setMode('browse');
+    setSelected(null);
+    setMapType((m) => (m === 'standard' || m === 'terrain' ? 'satellite' : m));
+    setShowDoors(true);
+    setShowComplexes(true);
+    fly(target.location, CLOSE * 2.2);
+    sim.start(target);
+  }
 
   const fly = useCallback((c: LatLng, delta = CLOSE, liftForSheet = false, lift = 0.28) => {
     // Put the point in the upper part of the screen when a tall sheet covers the bottom.
@@ -250,6 +279,13 @@ export default function MapScreen() {
           showDoors={showDoors} setShowDoors={setShowDoors}
           showComplexes={showComplexes} setShowComplexes={setShowComplexes}
           onClose={() => setMode(beforeLayers.current)}
+          demo={{
+            running: sim.running,
+            canRun: !!target,
+            hasData: db.pins.some((x) => x.simulated) || db.buildings.some((x) => x.simulated),
+            onToggle: toggleDemo,
+            onClear: sim.clear,
+          }}
         />
       )}
       {mode === 'result' && target && (

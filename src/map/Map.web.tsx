@@ -19,7 +19,8 @@ const BASES: Record<MapProps['mapType'], { url: string; max: number }[]> = {
   terrain: [{ url: 'https://tile.opentopomap.org/{z}/{x}/{y}.png', max: 17 }],
 };
 
-const zoomOf = (delta: number) => Math.round(Math.log2(360 / delta));
+// delta is the longitude span to show across the map's width, like react-native-maps' longitudeDelta.
+const zoomOf = (delta: number, widthPx: number) => Math.min(20, Math.log2((360 * widthPx) / 256 / delta));
 
 const pinHtml = (color: string, big: boolean) => {
   const s = big ? 38 : 30;
@@ -43,9 +44,9 @@ export default function Map(p: MapProps) {
   cb.current = p;
 
   useEffect(() => {
-    const m = L.map(el.current!, { zoomControl: false, attributionControl: true, maxZoom: 20 }).setView(
+    const m = L.map(el.current!, { zoomControl: false, attributionControl: true, maxZoom: 20, zoomSnap: 0.25 }).setView(
       [p.camera.center.latitude, p.camera.center.longitude],
-      zoomOf(p.camera.delta),
+      zoomOf(p.camera.delta, el.current!.clientWidth || 393),
     );
     m.attributionControl.setPrefix(false);
     base.current = L.layerGroup().addTo(m);
@@ -63,7 +64,8 @@ export default function Map(p: MapProps) {
   }, []);
 
   useEffect(() => {
-    map.current?.flyTo([p.camera.center.latitude, p.camera.center.longitude], zoomOf(p.camera.delta), { duration: 0.6 });
+    const m = map.current;
+    m?.flyTo([p.camera.center.latitude, p.camera.center.longitude], zoomOf(p.camera.delta, m.getSize().x), { duration: 0.6 });
   }, [p.camera.key]);
 
   useEffect(() => {

@@ -16,6 +16,7 @@ export function LayerSheet(p: {
   showDoors: boolean; setShowDoors: (v: boolean) => void;
   showComplexes: boolean; setShowComplexes: (v: boolean) => void;
   onClose: () => void;
+  demo: { running: boolean; canRun: boolean; hasData: boolean; onToggle: (on: boolean) => void; onClear: () => void };
 }) {
   return (
     <Sheet>
@@ -33,6 +34,9 @@ export function LayerSheet(p: {
       <Row label="Doors" testID="toggle-doors" value={p.showDoors} onChange={p.setShowDoors} />
       <Row label="Complexes" testID="toggle-complexes" value={p.showComplexes} onChange={p.setShowComplexes} />
       <Row label="Best guesses (v0.2)" value={false} disabled />
+      <Text style={ui.label}>Demo</Text>
+      <Row label={p.demo.canRun ? 'Simulate 4 drivers here' : 'Simulate 4 drivers (look up an address first)'} testID="toggle-demo" value={p.demo.running} onChange={p.demo.onToggle} disabled={!p.demo.canRun && !p.demo.running} />
+      {p.demo.hasData && !p.demo.running ? <Btn label="Clear simulated data" kind="secondary" onPress={p.demo.onClear} testID="demo-clear" /> : null}
       <Btn label="Done" kind="secondary" onPress={p.onClose} testID="layers-done" />
     </Sheet>
   );

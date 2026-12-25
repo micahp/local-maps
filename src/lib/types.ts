@@ -14,6 +14,8 @@ export type DoorPin = {
   gps?: { point: LatLng; accuracyM: number | null; distanceM: number } | null;
   createdAt: string;
   updatedAt: string;
+  simulated?: boolean; // made by the driver simulator, not a real driver
+  lastBy?: string; // who last added, confirmed or moved it
 };
 
 export type UnitPattern = 'all' | 'odd' | 'even';
@@ -28,6 +30,7 @@ export type Building = {
   pattern: UnitPattern;
   floors: number | null;
   createdAt: string;
+  simulated?: boolean;
 };
 
 export type Complex = {
@@ -35,6 +38,7 @@ export type Complex = {
   name: string;
   addressKey: string;
   createdAt: string;
+  simulated?: boolean;
 };
 
 export type MapType = 'standard' | 'satellite' | 'hybrid' | 'terrain';

@@ -41,9 +41,21 @@ node scripts/render-proof.mjs --door=X,Y "--corners=X,Y;X,Y;X,Y;X,Y" --label=A -
 
 Phase 2 pixel coordinates are read off `proof/4-satellite-close.png` (the real door, and the real roof corners of its building).
 
+## Simulate several drivers
+
+Look up an address, open Layers and turn on **Simulate 4 drivers here**. Four simulated drivers then map the complex's buildings (real outlines from OpenStreetMap), add doors, confirm each other's doors and move a wrong one, live on the map. Everything they make is marked Simulated; **Clear simulated data** in Layers removes it. Works in Expo Go too.
+
+Video of it on real tiles (needs ffmpeg for the .mp4):
+
+```
+npx expo export --platform web
+node scripts/record-sim.mjs            # proof/sim-demo.mp4 plus stills
+```
+
 ## Layout
 
 - `App.tsx` loads Inter and renders `src/screens/MapScreen.tsx`.
 - `src/components/`: SearchBar, LayerSheet, ResultCard, DoorPinSheet, ComplexSheet, PinGlyph, ui.
 - `src/lib/`: address parsing, geocoding, on-device store, door types, fonts.
 - `src/map/`: `Map.native.tsx` (react-native-maps) and `Map.web.tsx` (Leaflet preview).
+- `src/sim/`: driver simulator (OpenStreetMap outlines, timeline planner, playback hook).
