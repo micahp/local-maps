@@ -3,6 +3,7 @@
 //
 // Phase 1 (no flags): one screenshot per base layer at the address, before anything is saved.
 //   node scripts/render-proof.mjs
+// If the complex sits outside the close shot, move it with --pan=X,Y (screen pixels, up is negative), e.g. --pan=0,-380.
 // Look at proof/4-satellite-close.png (786x1704 image), find the unit's real door and the roof corners of
 // its building, and pass those image pixels to Phase 2. They are turned into map coordinates with
 // proof/4-satellite-close.json, so they stay right even though the camera moves between phases.
@@ -60,6 +61,7 @@ if (!phase2) {
   for (const [i, k] of LAYERS.entries()) { await pickBase(k); await shot(`${i}-${k}`); }
   await pickBase('satellite');
   await page.evaluate(() => window.__lmMap.setZoom(window.__lmMap.getZoom() + 1, { animate: false }));
+  if (args.pan) await page.evaluate((d) => window.__lmMap.panBy(d, { animate: false }), args.pan.split(',').map(Number));
   await shot('4-satellite-close');
   const b = await page.evaluate(() => { const m = window.__lmMap, s = m.getSize(), nw = m.containerPointToLatLng([0, 0]), se = m.containerPointToLatLng([s.x, s.y]); return { w: s.x, h: s.y, north: nw.lat, west: nw.lng, south: se.lat, east: se.lng }; });
   await writeFile(`${OUT}/4-satellite-close.json`, JSON.stringify(b, null, 2));
@@ -72,7 +74,7 @@ if (!phase2) {
     const pts = () => page.evaluate((a) => a.map(([la, ln]) => { const p = window.__lmMap.latLngToContainerPoint([la, ln]); return [p.x, p.y]; }), lls);
     const sheet = await page.getByTestId('sheet').boundingBox();
     let ps = await pts();
-    const top = 150, bottom = (sheet?.y ?? 852) - 16;
+    const top = 185, bottom = (sheet?.y ?? 852) - 16;
     const minY = Math.min(...ps.map((p) => p[1])), maxY = Math.max(...ps.map((p) => p[1]));
     const dy = maxY > bottom ? maxY - bottom : minY < top ? minY - top : 0;
     if (dy) { await page.evaluate((d) => window.__lmMap.panBy([0, d], { animate: false }), dy); await page.waitForTimeout(600); ps = await pts(); }
