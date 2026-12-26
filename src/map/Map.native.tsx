@@ -3,6 +3,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import MapView, { Circle, Marker, Polygon } from 'react-native-maps';
 import { PinGlyph } from '../components/PinGlyph';
 import { BRAND } from '../lib/doorTypes';
+import { distanceM } from '../lib/address';
 import { centroid } from '../lib/store';
 import { rangeText, type MapProps } from './types';
 import { F } from '../lib/fonts';
@@ -18,6 +19,17 @@ export default function Map(p: MapProps) {
       600,
     );
   }, [p.camera.key]);
+
+  // Standing at a door, the blue dot covers part of its pin and takes the tap. Pass it to that door.
+  const pressDot = () => {
+    if (!p.me || !p.showDoors) return;
+    const at = p.me.point;
+    const near = p.pins
+      .map((pin) => ({ pin, d: distanceM(at, pin.location) }))
+      .filter((x) => x.d <= 15)
+      .sort((x, y) => x.d - y.d)[0];
+    if (near) p.onPinPress?.(near.pin);
+  };
 
   return (
     <MapView
@@ -77,7 +89,7 @@ export default function Map(p: MapProps) {
         <Circle center={p.me.point} radius={p.me.accuracyM} strokeColor="rgba(26,115,232,0.35)" fillColor="rgba(26,115,232,0.12)" strokeWidth={1} />
       )}
       {p.me && (
-        <Marker key="me" coordinate={p.me.point} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} zIndex={900}>
+        <Marker key="me" coordinate={p.me.point} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} zIndex={900} onPress={pressDot}>
           <View style={styles.me} />
         </Marker>
       )}
