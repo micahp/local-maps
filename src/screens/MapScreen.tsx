@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
@@ -14,7 +14,7 @@ import { ArrivedSheet } from '../components/ArrivedSheet';
 import { DoorsNearSheet } from '../components/DoorsNearSheet';
 import { useMyLocation } from '../lib/useMyLocation';
 import { startNavigation, type NavApp } from '../lib/navigate';
-import { addressAt } from '../lib/reverse';
+import { addressAt, matchAddress, type AddressSource } from '../lib/reverse';
 import { distanceM, splitUnit } from '../lib/address';
 import { geocode } from '../lib/geocode';
 import { BRAND, INK, type DoorType } from '../lib/doorTypes';
@@ -74,6 +74,8 @@ export default function MapScreen() {
   const [pendingNav, setPendingNav] = useState<PendingNav | null>(null);
   const [arrivedPinId, setArrivedPinId] = useState<string | null>(null);
   const [appActive, setAppActive] = useState(0);
+  const [addrFrom, setAddrFrom] = useState<AddressSource | null>(null);
+  const [doneByMe, setDoneByMe] = useState<Set<string>>(new Set()); // doors you saved or confirmed this session
 
   useEffect(() => {
     loadDb().then((d) => {
@@ -148,7 +150,10 @@ export default function MapScreen() {
     setDb((d) => ({ ...d, pins: d.pins.map((x) => (x.id === pin.id ? { ...x, confirmations: x.confirmations + 1, lastBy: 'You', gps: gpsVote(x.location), updatedAt: now } : x)) }));
     clearNav();
     setArrivedPinId(null);
-    setMode('result');
+    setDoneByMe((m) => new Set(m).add(pin.id));
+    // Back to the map so you can move on; the door stays saved and confirmed.
+    setSelected(null);
+    setMode('browse');
     setToast(`Confirmed unit ${pin.unit}'s door.`);
   }
 
@@ -158,8 +163,9 @@ export default function MapScreen() {
     setDb((d) => ({ ...d, pins: d.pins.map((x) => (x.id === pin.id ? { ...x, location: me.point, confirmations: 1, lastBy: 'You', gps: gpsVote(me.point), updatedAt: now } : x)) }));
     clearNav();
     setArrivedPinId(null);
-    fly(me.point, CLOSE * 0.6, true);
-    setMode('result');
+    setDoneByMe((m) => new Set(m).add(pin.id));
+    setSelected(null);
+    setMode('browse');
     setToast(`Moved unit ${pin.unit}'s door to where you're standing.`);
   }
 
@@ -188,7 +194,7 @@ export default function MapScreen() {
     let t = target && distanceM(target.location, me.point) < 150 ? target : null;
     if (!t) {
       setBusy(true);
-      const hit = await addressAt(me.point).catch(() => null);
+      const hit = await addressAt(me.point, db.pins).catch(() => null);
       setBusy(false);
       if (!hit) {
         setToast("Couldn't find the address here. Search it, then tap Door here.");
@@ -196,7 +202,8 @@ export default function MapScreen() {
       }
       t = { addressKey: hit.addressKey, label: hit.matched, unit: '', location: me.point, source: hit.source };
       setTarget(t);
-    }
+      setAddrFrom(hit.from);
+    } else setAddrFrom('saved');
     const u = t.unit || lastUnit;
     const existing = u ? findPin(db, t.addressKey, u) : undefined;
     setDraftLoc(me.point);
@@ -207,6 +214,14 @@ export default function MapScreen() {
     setMapType((m) => (m === 'standard' || m === 'terrain' ? 'satellite' : m));
     fly(me.point, CLOSE * 0.6, true);
     setMode('addDoor');
+  }
+
+  async function changeAddress(text: string) {
+    const at = draftLoc ?? me?.point ?? target?.location;
+    if (!at) return;
+    const hit = await matchAddress(text, at, 'typed');
+    setTarget((t) => ({ addressKey: hit.addressKey, label: hit.matched, unit: t?.unit ?? '', location: at, source: hit.source }));
+    setAddrFrom('typed');
   }
 
   const sim = useSimulation({
@@ -281,6 +296,7 @@ export default function MapScreen() {
     setNote(existing?.note ?? '');
     setUnit(target.unit);
     setUnitEditable(!target.unit);
+    setAddrFrom(null);
     setMapType((m) => (m === 'standard' || m === 'terrain' ? 'satellite' : m));
     fly(start, CLOSE * 0.6, true);
     setMode('addDoor');
@@ -312,11 +328,13 @@ export default function MapScreen() {
     const pin = findPin(next, target.addressKey, unit)!;
     setTarget({ ...target, unit });
     setLastUnit(unit);
-    setSelected(pin);
+    setDoneByMe((m) => new Set(m).add(pin.id));
+    setSelected(null);
     setDraftLoc(null);
     setSaving(false);
-    setMode('result');
-    setToast(gps && gps.distanceM > 150 ? `Door saved. You were ${Math.round(gps.distanceM)} m away, so it shows as unconfirmed.` : 'Door saved.');
+    Keyboard.dismiss();
+    setMode('browse'); // back to the map; tap the pin to see its card
+    setToast(gps && gps.distanceM > 150 ? `Door saved for unit ${unit}. You were ${Math.round(gps.distanceM)} m away, so it shows as unconfirmed.` : `Door saved for unit ${unit}.`);
   }
 
   function startComplex() {
@@ -357,6 +375,7 @@ export default function MapScreen() {
   }
 
   function onMapPress(p: LatLng) {
+    Keyboard.dismiss();
     if (mode === 'addDoor') setDraftLoc(p);
     else if (mode === 'complex') setCorners((c) => [...c, p]);
   }
@@ -375,7 +394,7 @@ export default function MapScreen() {
   const top = insets.top + 10;
 
   return (
-    <KeyboardAvoidingView style={s.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={s.fill}>
       <Map
         camera={camera}
         mapType={mapType}
@@ -465,6 +484,7 @@ export default function MapScreen() {
           distanceM={me && shownPin ? distanceM(me.point, shownPin.location) : null}
           onNavigate={(app) => navigate(app, shownPin?.location ?? target.location, shownPin ?? null, target.unit)}
           onConfirm={() => shownPin && confirmPin(shownPin)}
+          doneByMe={!!shownPin && doneByMe.has(shownPin.id)}
           onAddDoor={startAddDoor}
           onMapComplex={startComplex}
           onClose={() => {
@@ -479,6 +499,8 @@ export default function MapScreen() {
           doorType={doorType} setDoorType={setDoorType}
           note={note} setNote={setNote}
           saving={saving} onSave={saveDoor}
+          address={unitEditable && target ? { label: target.label, from: addrFrom ?? 'saved' } : null}
+          onChangeAddress={changeAddress}
           onCancel={() => { setDraftLoc(null); setMode('result'); }}
         />
       )}
@@ -525,7 +547,7 @@ export default function MapScreen() {
           onDone={() => setMode('result')}
         />
       )}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

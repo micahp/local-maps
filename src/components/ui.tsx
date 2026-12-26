@@ -1,13 +1,24 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { useKeyboardHeight } from '../lib/useKeyboard';
 import { BRAND, INK, MUTED } from '../lib/doorTypes';
 import { F } from '../lib/fonts';
 
 export function Sheet({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  const kb = useKeyboardHeight();
+  const { height } = useWindowDimensions();
+  // Sit above the keyboard, and scroll when the form is taller than the room left above it.
   return (
-    <View testID="sheet" style={[ui.sheet, style]}>
+    <View testID="sheet" style={[ui.sheet, kb ? { bottom: kb, paddingBottom: 10 } : null, style]}>
       <View style={ui.grab} />
-      {children}
+      <ScrollView
+        style={{ maxHeight: height - kb - (kb ? 120 : 160) }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        bounces={false}
+      >
+        {children}
+      </ScrollView>
     </View>
   );
 }

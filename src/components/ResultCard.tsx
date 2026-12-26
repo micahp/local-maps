@@ -6,14 +6,15 @@ import { Btn, Sheet, ui } from './ui';
 
 const fmtDist = (m: number) => (m < 1000 ? `${Math.round(m)} m away` : `${(m / 1609.34).toFixed(1)} mi away`);
 
-export function ResultCard({ target, pin, building, distanceM, onNavigate, onConfirm, onAddDoor, onMapComplex, onClose }: {
-  target: Target; pin?: DoorPin; building?: Building; distanceM: number | null;
+export function ResultCard({ target, pin, building, distanceM, doneByMe, onNavigate, onConfirm, onAddDoor, onMapComplex, onClose }: {
+  target: Target; pin?: DoorPin; building?: Building; distanceM: number | null; doneByMe?: boolean;
   onNavigate: (app: NavApp) => void; onConfirm: () => void;
   onAddDoor: () => void; onMapComplex: () => void; onClose: () => void;
 }) {
   const unit = target.unit || pin?.unit;
   const apps = navApps();
-  const near = distanceM !== null && distanceM <= 50;
+  // Offer Confirm only once, and never on a door you just saved or confirmed yourself.
+  const near = distanceM !== null && distanceM <= 50 && !doneByMe;
   return (
     <Sheet>
       <Text style={ui.h} testID="result-title">
@@ -29,6 +30,7 @@ export function ResultCard({ target, pin, building, distanceM, onNavigate, onCon
             {distanceM !== null ? <Text style={ui.pill} testID="door-distance">{fmtDist(distanceM)}</Text> : null}
             {pin.simulated ? <Text style={[ui.pill, { backgroundColor: '#fff3ee', color: '#c2410c' }]}>Simulated</Text> : null}
             {pin.lastBy ? <Text style={ui.pill}>Last: {pin.lastBy}</Text> : null}
+            {doneByMe ? <Text style={[ui.pill, { color: '#15803d' }]} testID="done-by-me">You confirmed this</Text> : null}
           </View>
           {pin.note ? <Text style={[ui.field, ui.body]}>“{pin.note}”</Text> : null}
           {near ? (
